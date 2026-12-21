@@ -125,6 +125,9 @@ button.danger:hover{background:#a92720}
 /* Prominent shortcut to the separate equipment register */
 .sidebar button.equipment-nav{background:linear-gradient(100deg,#f7d995,#ffefc7);color:#12482f;border:1px solid #e7bf6d;box-shadow:0 3px 10px #001e1220;margin:8px 0 10px;font-weight:850}
 .sidebar button.equipment-nav:hover{background:linear-gradient(100deg,#ffe8ae,#fff5da)}
+
+/* Bidirectional tag-material transfer workspace */
+#page-store .store-transfer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch} #page-store .store-transfer-grid .panel{min-width:0;margin-bottom:0} #page-store .store-transfer-grid form{display:grid;gap:8px} #page-store .store-transfer-grid form button{justify-self:start;background:#076342;color:white;font-weight:700;padding:11px 15px} #page-store #departmentTransferPanel{border-top:3px solid #187c52} #page-store #storeTransferPanel{border-top:3px solid #c69737} #page-store .store-available{font-size:12px;margin:4px 0 12px;padding:9px 11px;border-radius:9px;background:#e8f2e9;color:#1c5539;font-weight:700} #page-store .transfer-direction{display:inline-block;border-radius:6px;padding:4px 7px;font-size:11px;font-weight:750;background:#e8efe9;color:#23573b} #page-store .transfer-direction.return{color:#0c5d89;background:#e7f4fc} #page-store .store-feedback:empty{display:none} #page-store .store-feedback{padding:9px 12px;border:1px solid #c3ddc9;border-radius:8px;background:#edf8ef;color:#155e34;font-weight:700} #page-store .store-feedback.error{background:#fff0ed;border-color:#efb7ae;color:#9a2b20} @media(max-width:850px){#page-store .store-transfer-grid{grid-template-columns:1fr}}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -249,7 +252,10 @@ body.krbl-viewer #restoreJsonBtn{display:none!important}
   </form>
  </section>
 </div>
-<div class="page-view" id="page-store"><div class="page-heading"><span>Store Management</span><small>KRBL DIGITAL SYSTEM</small></div><section class="panel"><h2>Store & Department Stock</h2><p id="storeStatus">Open this section to load cloud stock.</p><div class="tablewrap"><table><thead><tr><th>Material</th><th>Total Received</th><th>Mandi Issued</th><th>Store Balance</th><th>Department Balance</th></tr></thead><tbody id="storeRows"></tbody></table></div><p id="storeCapacity"></p><button type="button" id="storeRefresh">Refresh Stock</button></section><section class="panel" id="storeTransferPanel" hidden><h2>Store to Department Transfer</h2><form id="storeTransferForm"><label>White Roll PCS <input id="storeW" type="number" min="0" step="1" value="0" required></label><label>Black Ribbon PCS <input id="storeB" type="number" min="0" step="1" value="0" required></label><label>Remarks <input id="storeNote"></label><button type="submit">Save Transfer</button></form></section><section class="panel"><h2>Transfer History</h2><div class="tablewrap"><table><thead><tr><th>Date</th><th>White Roll PCS</th><th>Black Ribbon PCS</th><th>Remarks</th></tr></thead><tbody id="storeHistory"></tbody></table></div></section></div>
+<div class="page-view" id="page-store"><div class="page-heading"><span>Store Management</span><small>KRBL DIGITAL SYSTEM</small></div><section class="panel"><h2>Store & Department Stock</h2><p id="storeStatus">Open this section to load cloud stock.</p><div class="tablewrap"><table><thead><tr><th>Material</th><th>Total Received</th><th>Mandi Issued</th><th>Store Balance</th><th>Department Balance</th></tr></thead><tbody id="storeRows"></tbody></table></div><p id="storeCapacity"></p><button type="button" id="storeRefresh">Refresh Stock</button></section><div id="storeTransferGrid" hidden style="display:none"><div class="store-transfer-grid">
+<section class="panel" id="storeTransferPanel"><h2>Store to Department Transfer</h2><p class="store-available" id="storeSourceAvailable">Available in Store: —</p><form id="storeTransferForm"><label>White Roll PCS <input id="storeW" type="number" min="0" step="1" value="0" required></label><label>Black Ribbon PCS <input id="storeB" type="number" min="0" step="1" value="0" required></label><label>Remarks <input id="storeNote"></label><button type="submit">Transfer to Department</button></form></section>
+<section class="panel" id="departmentTransferPanel"><h2>Department to Store Transfer</h2><p class="store-available" id="departmentSourceAvailable">Available in Department: —</p><form id="departmentTransferForm"><label>White Roll PCS <input id="departmentW" type="number" min="0" step="1" value="0" required></label><label>Black Ribbon PCS <input id="departmentB" type="number" min="0" step="1" value="0" required></label><label>Remarks <input id="departmentNote"></label><button type="submit">Transfer to Store</button></form></section>
+</div><p id="storeTransferFeedback" class="store-feedback" role="status" aria-live="polite"></p></div><section class="panel"><h2>Transfer History</h2><div class="tablewrap"><table><thead><tr><th>Date</th><th>Transfer Direction</th><th>White Roll PCS</th><th>Black Ribbon PCS</th><th>Remarks</th></tr></thead><tbody id="storeHistory"></tbody></table></div></section></div>
 <div class="page-view" id="page-mis"><section class="panel" id="krblMisPanel"><h2>Management Reports</h2><p>KRBL LIMITED | PADDY DEPARTMENT, DHURI</p><label>From <input type="date" id="krblMisFrom"></label> <label>To <input type="date" id="krblMisTo"></label> <button type="button" id="krblMisFY">Current FY</button> <button type="button" id="krblMisGenerate">Preview / Print / Save PDF</button> <button type="button" id="krblMisCSV">Download Excel CSV</button><p id="krblMisStatus"></p></section></div><div class="page-view" id="page-stock">
 <div class="page-heading"><span>Stock & Calculation</span><small>KRBL DIGITAL SYSTEM</small></div>
 <section class="panel">
@@ -1021,28 +1027,71 @@ body.krbl-viewer #krblAdminOpen{display:none!important}
 <script id="krblStoreManagement">
 (function(){
 const el=id=>document.getElementById(id);
-async function loadStore(){
-el('storeTransferPanel').hidden=true;
-el('storeStatus').textContent='Loading shared stock…';
-el('storeRows').innerHTML='';el('storeHistory').innerHTML='';el('storeCapacity').textContent='';
-try{
-if(!krblCloudReady||!krblUser)throw Error('Sign in and wait for cloud sync.');
-const [a,h,r,i]=await Promise.all([krblSupabase.from('krbl_store_stock').select('*').eq('id',1).single(),krblSupabase.from('krbl_store_transfers').select('*').order('created_at',{ascending:false}),krblSupabase.from('krbl_material_receipts').select('white_roll_pcs,black_ribbon_pcs'),krblSupabase.from('krbl_mandi_issues').select('white_roll_pcs,black_ribbon_pcs')]);
-for(const x of [a,h,r,i])if(x.error)throw x.error;
-const sum=(x,k)=>x.reduce((v,t)=>v+Number(t[k]||0),0);
-const rows=[['White Roll','white_roll_pcs',a.data.white],['Black Ribbon','black_ribbon_pcs',a.data.black]];
-el('storeRows').innerHTML=rows.map(([name,k,b])=>{const received=sum(r.data,k),issued=sum(i.data,k);return '<tr><td>'+name+'</td><td>'+received+'</td><td>'+issued+'</td><td><strong>'+b+'</strong></td><td><strong>'+(received-issued-b)+'</strong></td></tr>'}).join('');
-el('storeCapacity').textContent='Store complete tag capacity: '+Math.min(a.data.white*800,a.data.black*4000).toLocaleString('en-IN')+' tags';
-el('storeHistory').innerHTML=h.data.map(t=>'<tr><td>'+esc(new Date(t.created_at).toLocaleString('en-IN'))+'</td><td>'+t.white+'</td><td>'+t.black+'</td><td>'+esc(t.remarks)+'</td></tr>').join('')||'<tr><td colspan="4">No transfers yet.</td></tr>';
-el('storeStatus').textContent='Opening allocation: 240 White Roll / 48 Black Ribbon. All quantities in PCS. Department balance = received − issued − store balance.';
-el('storeTransferPanel').hidden=krblRole!=='admin';
-}catch(e){el('storeStatus').textContent=e.message||String(e);}
+let stock=null,saving=false,loadVersion=0;
+const adminPanel=show=>{el('storeTransferGrid').hidden=!show;el('storeTransferGrid').style.display=show?'block':'none';};
+const directionLabel=t=>t.direction==='department_to_store'?'Department to Store':'Store to Department';
+function feedback(message,error=false){const p=el('storeTransferFeedback');p.textContent=message;p.classList.toggle('error',error);}
+async function allRows(table,columns,sortKey='id',ascending=true){
+ const rows=[],pageSize=500;
+ for(let offset=0;;offset+=pageSize){
+  let q=krblSupabase.from(table).select(columns).order(sortKey,{ascending});
+  if(sortKey!=='id')q=q.order('id',{ascending:true});
+  const result=await q.range(offset,offset+pageSize-1);
+  if(result.error)throw result.error;
+  rows.push(...(result.data||[]));if((result.data||[]).length<pageSize)break;
+ }
+ return rows;
 }
-document.querySelector('[data-page="store"]').addEventListener('click',loadStore);
-el('storeRefresh').addEventListener('click',loadStore);
-el('storeTransferForm').addEventListener('submit',async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;try{const w=Number(el('storeW').value),b=Number(el('storeB').value);if(!Number.isInteger(w)||!Number.isInteger(b)||w<0||b<0||w+b===0)throw Error('Enter valid PCS.');const x=await krblSupabase.rpc('krbl_store_withdraw',{w,b,note:el('storeNote').value});if(x.error)throw x.error;e.target.reset();await loadStore();}catch(err){alert(err.message||String(err));}finally{btn.disabled=false;}});
+function sourceMax(id,n){el(id).max=String(Math.max(0,n));}
+async function loadStore(){
+ const version=++loadVersion;stock=null;adminPanel(false);
+ el('storeStatus').textContent='Loading shared stock…';
+ el('storeRows').innerHTML='';el('storeHistory').innerHTML='';el('storeCapacity').textContent='';
+ try{
+  if(!krblCloudReady||!krblUser)throw Error('Sign in and wait for cloud sync.');
+  const [a,h,r,i]=await Promise.all([krblSupabase.from('krbl_store_stock').select('*').eq('id',1).single(),allRows('krbl_store_transfers','*','created_at',false),allRows('krbl_material_receipts','id,white_roll_pcs,black_ribbon_pcs'),allRows('krbl_mandi_issues','id,white_roll_pcs,black_ribbon_pcs')]);
+  if(a.error)throw a.error;
+  if(version!==loadVersion)return false;
+  const sum=(x,k)=>x.reduce((v,t)=>v+Number(t[k]||0),0);
+  const rows=[['White Roll','white_roll_pcs',Number(a.data.white)],['Black Ribbon','black_ribbon_pcs',Number(a.data.black)]].map(([name,k,store])=>({name,received:sum(r,k),issued:sum(i,k),store,department:sum(r,k)-sum(i,k)-store}));
+  stock={store:{w:rows[0].store,b:rows[1].store},department:{w:rows[0].department,b:rows[1].department}};
+  el('storeRows').innerHTML=rows.map(x=>'<tr><td>'+x.name+'</td><td>'+x.received+'</td><td>'+x.issued+'</td><td><strong>'+x.store+'</strong></td><td><strong>'+x.department+'</strong></td></tr>').join('');
+  el('storeCapacity').textContent='Store complete tag capacity: '+Math.min(stock.store.w*800,stock.store.b*4000).toLocaleString('en-IN')+' tags';
+  el('storeHistory').innerHTML=h.map(t=>'<tr><td>'+esc(new Date(t.created_at).toLocaleString('en-IN'))+'</td><td><span class="transfer-direction '+(t.direction==='department_to_store'?'return':'')+'">'+directionLabel(t)+'</span></td><td>'+t.white+'</td><td>'+t.black+'</td><td>'+esc(t.remarks||'')+'</td></tr>').join('')||'<tr><td colspan="5">No transfers yet.</td></tr>';
+  el('storeStatus').textContent='All quantities in PCS. Department balance = received − issued − store balance.';
+  el('storeSourceAvailable').textContent='Available in Store: White Roll '+stock.store.w+' · Black Ribbon '+stock.store.b;
+  el('departmentSourceAvailable').textContent='Available in Department: White Roll '+stock.department.w+' · Black Ribbon '+stock.department.b;
+  sourceMax('storeW',stock.store.w);sourceMax('storeB',stock.store.b);sourceMax('departmentW',stock.department.w);sourceMax('departmentB',stock.department.b);
+  adminPanel(krblRole==='admin');return true;
+ }catch(e){if(version===loadVersion)el('storeStatus').textContent=e.message||String(e);return false;}
+}
+document.querySelector('[data-page="store"]').addEventListener('click',()=>{feedback('');loadStore();});
+el('storeRefresh').addEventListener('click',()=>{feedback('');loadStore();});
+function attachTransfer(formId,wId,bId,noteId,from,rpc,label){
+ el(formId).addEventListener('submit',async e=>{
+  e.preventDefault();if(saving)return;
+  if(!krblCloudReady||!krblUser||krblRole!=='admin'){feedback('Admin permission required.',true);return;}
+  const w=Number(el(wId).value),b=Number(el(bId).value);
+  if(!Number.isInteger(w)||!Number.isInteger(b)||w<0||b<0||w+b===0){feedback('Enter valid PCS for at least one material.',true);return;}
+  if(!stock){feedback('Refresh stock before transferring.',true);return;}
+  const available=stock[from];
+  if((w>0&&w>available.w)||(b>0&&b>available.b)){feedback('Insufficient '+(from==='store'?'Store':'Department')+' stock. Available White Roll: '+available.w+', Black Ribbon: '+available.b+'.',true);return;}
+  saving=true;const buttons=[el('storeTransferForm').querySelector('button'),el('departmentTransferForm').querySelector('button')];const selected=e.target.querySelector('button'),original=selected.textContent;buttons.forEach(btn=>btn.disabled=true);selected.textContent='Saving…';feedback('');
+  try{
+   const result=await krblSupabase.rpc(rpc,{w,b,note:el(noteId).value.trim()});
+   if(result.error)throw result.error;
+   e.target.reset();
+   const refreshed=await loadStore();
+   feedback(label+' saved: '+w+' White Roll, '+b+' Black Ribbon.'+(refreshed?'':' Stock refresh failed; click Refresh Stock. Do not submit again.'),!refreshed);
+   if(!refreshed)el('storeStatus').textContent='Transfer saved, but stock refresh failed. Click Refresh Stock.';
+  }catch(err){feedback(err.message||String(err),true);}
+  finally{saving=false;buttons.forEach(btn=>btn.disabled=false);selected.textContent=original;}
+ });
+}
+attachTransfer('storeTransferForm','storeW','storeB','storeNote','store','krbl_store_withdraw','Store to Department transfer');
+attachTransfer('departmentTransferForm','departmentW','departmentB','departmentNote','department','krbl_store_return','Department to Store transfer');
 })();
 </script>
 <script id="krblMisScript">
-(function(){const el=id=>document.getElementById(id);const escM=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));const within=d=>(!el('krblMisFrom').value||d>=el('krblMisFrom').value)&&(!el('krblMisTo').value||d<=el('krblMisTo').value);async function collect(){if(!(krblCloudReady&&krblHasPermission('reports')))throw Error('Report permission required.');if(el('krblMisFrom').value&&el('krblMisTo').value&&el('krblMisFrom').value>el('krblMisTo').value)throw Error('Invalid date range');const a=await krblSupabase.from('krbl_store_stock').select('*').eq('id',1).single();if(a.error)throw a.error;const h=await krblSupabase.from('krbl_store_transfers').select('*').order('created_at');if(h.error)throw h.error;const rec=db.receipts,iss=db.issues;const sum=(z,k)=>z.reduce((n,x)=>n+Number(x[k]||0),0);return [['Current stock (all dates)',['Material','Received','Issued','Store','Department'],...['white','black'].map(k=>[k==='white'?'White Roll':'Black Ribbon',sum(rec,k),sum(iss,k),a.data[k],sum(rec,k)-sum(iss,k)-a.data[k]])],['Receipt register',['Date','White Roll','Black Ribbon','Reference'],...rec.filter(x=>within(x.date)).map(x=>[x.date,x.white,x.black,x.ref])],['Mandi issue register',['Date','Mandi','Code','White Roll','Black Ribbon'],...iss.filter(x=>within(x.date)).map(x=>[x.date,x.mandi,x.code,x.white,x.black])],['Store transfers',['Date','White Roll','Black Ribbon','Remarks'],...h.data.filter(x=>within(x.created_at.slice(0,10))).map(x=>[x.created_at.slice(0,10),x.white,x.black,x.remarks])]];}el('krblMisFY').onclick=()=>{const d=new Date(),y=d.getFullYear()-(d.getMonth()<3?1:0);el('krblMisFrom').value=y+'-04-01';el('krblMisTo').value=(y+1)+'-03-31';};el('krblMisGenerate').onclick=async()=>{if(!(krblCloudReady&&krblHasPermission('reports'))){el('krblMisStatus').textContent='Report permission required.';return;}const p=window.open('','_blank');if(!p){el('krblMisStatus').textContent='Allow popups to preview report.';return;}try{const sections=await collect();p.document.write('<!doctype html><html><head><title>KRBL Tag Material Management MIS</title><style>body{font:13px Arial;color:#173b29;margin:24px}h1{font-size:23px}h2{font-size:17px}table{border-collapse:collapse;width:100%;margin-bottom:20px}td,th{border:1px solid #aaa;padding:6px;text-align:left}th{background:#e3eee5}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Print / Save PDF</button><h1>KRBL LIMITED – Tag Material Management</h1><p>Paddy Department, Dhuri | Management Report</p><p>Period: '+escM(el('krblMisFrom').value||'All dates')+' to '+escM(el('krblMisTo').value||'Present')+' | Generated: '+escM(new Date().toLocaleString('en-IN'))+'</p>'+sections.map(z=>'<h2>'+escM(z[0])+'</h2><table><thead><tr>'+z[1].map(v=>'<th>'+escM(v)+'</th>').join('')+'</tr></thead><tbody>'+z.slice(2).map(row=>'<tr>'+row.map(v=>'<td>'+escM(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')+'<p>Prepared By: ____________________ &nbsp;&nbsp; Verified By: ____________________</p></body></html>');p.document.close();}catch(e){p.close();el('krblMisStatus').textContent=e.message;}};el('krblMisCSV').onclick=async()=>{try{const z=await collect();const csv=z.flatMap(t=>[[t[0]],...t.slice(1),[]]).map(row=>row.map(v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='KRBL_Tag_Material_Management_MIS.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){el('krblMisStatus').textContent=e.message;}};})();
+(function(){const el=id=>document.getElementById(id);const escM=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));const within=d=>(!el('krblMisFrom').value||d>=el('krblMisFrom').value)&&(!el('krblMisTo').value||d<=el('krblMisTo').value);async function collect(){if(!(krblCloudReady&&krblHasPermission('reports')))throw Error('Report permission required.');if(el('krblMisFrom').value&&el('krblMisTo').value&&el('krblMisFrom').value>el('krblMisTo').value)throw Error('Invalid date range');const a=await krblSupabase.from('krbl_store_stock').select('*').eq('id',1).single();if(a.error)throw a.error;const h=await krblSupabase.from('krbl_store_transfers').select('*').order('created_at');if(h.error)throw h.error;const rec=db.receipts,iss=db.issues;const sum=(z,k)=>z.reduce((n,x)=>n+Number(x[k]||0),0);return [['Current stock (all dates)',['Material','Received','Issued','Store','Department'],...['white','black'].map(k=>[k==='white'?'White Roll':'Black Ribbon',sum(rec,k),sum(iss,k),a.data[k],sum(rec,k)-sum(iss,k)-a.data[k]])],['Receipt register',['Date','White Roll','Black Ribbon','Reference'],...rec.filter(x=>within(x.date)).map(x=>[x.date,x.white,x.black,x.ref])],['Mandi issue register',['Date','Mandi','Code','White Roll','Black Ribbon'],...iss.filter(x=>within(x.date)).map(x=>[x.date,x.mandi,x.code,x.white,x.black])],['Store transfers',['Date','Direction','White Roll','Black Ribbon','Remarks'],...h.data.filter(x=>within(x.created_at.slice(0,10))).map(x=>[x.created_at.slice(0,10),x.direction==='department_to_store'?'Department to Store':'Store to Department',x.white,x.black,x.remarks])]];}el('krblMisFY').onclick=()=>{const d=new Date(),y=d.getFullYear()-(d.getMonth()<3?1:0);el('krblMisFrom').value=y+'-04-01';el('krblMisTo').value=(y+1)+'-03-31';};el('krblMisGenerate').onclick=async()=>{if(!(krblCloudReady&&krblHasPermission('reports'))){el('krblMisStatus').textContent='Report permission required.';return;}const p=window.open('','_blank');if(!p){el('krblMisStatus').textContent='Allow popups to preview report.';return;}try{const sections=await collect();p.document.write('<!doctype html><html><head><title>KRBL Tag Material Management MIS</title><style>body{font:13px Arial;color:#173b29;margin:24px}h1{font-size:23px}h2{font-size:17px}table{border-collapse:collapse;width:100%;margin-bottom:20px}td,th{border:1px solid #aaa;padding:6px;text-align:left}th{background:#e3eee5}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Print / Save PDF</button><h1>KRBL LIMITED – Tag Material Management</h1><p>Paddy Department, Dhuri | Management Report</p><p>Period: '+escM(el('krblMisFrom').value||'All dates')+' to '+escM(el('krblMisTo').value||'Present')+' | Generated: '+escM(new Date().toLocaleString('en-IN'))+'</p>'+sections.map(z=>'<h2>'+escM(z[0])+'</h2><table><thead><tr>'+z[1].map(v=>'<th>'+escM(v)+'</th>').join('')+'</tr></thead><tbody>'+z.slice(2).map(row=>'<tr>'+row.map(v=>'<td>'+escM(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')+'<p>Prepared By: ____________________ &nbsp;&nbsp; Verified By: ____________________</p></body></html>');p.document.close();}catch(e){p.close();el('krblMisStatus').textContent=e.message;}};el('krblMisCSV').onclick=async()=>{try{const z=await collect();const csv=z.flatMap(t=>[[t[0]],...t.slice(1),[]]).map(row=>row.map(v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='KRBL_Tag_Material_Management_MIS.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){el('krblMisStatus').textContent=e.message;}};})();
 </script></body></html>
